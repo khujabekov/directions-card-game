@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#f7f8fd" />
+<title>Directions &amp; Places — Card Game</title>
+<style>
+  :root{
+    --ink:#171a33;
+    --muted:#666c8f;
+    --line:rgba(23,26,51,.09);
+    --radius:20px;
+    --shadow:0 18px 30px -18px rgba(20,25,70,.45), 0 6px 12px -8px rgba(20,25,70,.25);
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    font-family: ui-rounded, "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 700px at 8% -10%, #dfe9ff 0%, transparent 60%),
+      radial-gradient(900px 600px at 100% 0%, #ffe6f3 0%, transparent 55%),
+      radial-gradient(900px 700px at 50% 110%, #e2fff4 0%, transparent 60%),
+      #f7f8fd;
+    display:flex;
+    flex-direction:column;
+    height:100dvh;
+    overflow:hidden;
+  }
+
+  /* ---------- Header ---------- */
+  .bar{
+    display:flex;
+    align-items:center;
+    gap:clamp(10px,2vw,28px);
+    padding:clamp(10px,1.4vw,18px) clamp(14px,2vw,32px);
+    flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; margin-right:auto; }
+  .logo{
+    width:46px; height:46px; flex:0 0 auto;
+    border-radius:14px; display:grid; place-items:center;
+    background:linear-gradient(140deg,#6d5efc,#3b82f6);
+    box-shadow:0 10px 20px -10px rgba(80,70,240,.8);
+    font-size:22px;
+    line-height:1;
+  }
+  h1{
+    margin:0;
+    font-size:clamp(16px,1.5vw,22px);
+    letter-spacing:-.02em;
+    line-height:1.1;
+  }
+  .brand p{
+    margin:3px 0 0;
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+  }
+
+  .stats{ display:flex; flex-direction:column; gap:7px; min-width:150px; }
+  .progress{
+    height:9px; border-radius:99px;
+    background:rgba(23,26,51,.08);
+    overflow:hidden;
+  }
+  .progress i{
+    display:block; height:100%; width:100%;
+    border-radius:99px;
+    background:linear-gradient(90deg,#6d5efc,#ec4899,#f59e0b);
+    transform:scaleX(0);
+    transform-origin:left center;
+    transition:transform .4s cubic-bezier(.2,.8,.3,1);
+  }
+  .count{ font-size:12px; font-weight:700; color:var(--muted); }
+  .count b{ color:var(--ink); font-size:13px; }
+
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .actions button{
+    appearance:none;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+    font:inherit;
+    font-size:13px;
+    font-weight:700;
+    padding:9px 13px;
+    border-radius:12px;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    box-shadow:0 4px 10px -6px rgba(20,25,70,.35);
+    transition:transform .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .actions button:hover{ background:#f3f5ff; transform:translateY(-1px); }
+  .actions button:active{ transform:translateY(0) scale(.98); }
+  .actions button:focus-visible{ outline:3px solid #7c6cff; outline-offset:2px; }
+  .actions button[aria-pressed="true"]{ background:#f0eeff; border-color:#cfc8ff; }
+
+  /* ---------- Board ---------- */
+  .board{
+    flex:1 1 auto;
+    min-height:0;
+    width:100%;
+    max-width:1700px;
+    margin:0 auto;
+    padding:clamp(8px,1.2vw,18px) clamp(12px,2vw,32px) clamp(14px,2vw,26px);
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    grid-template-rows:repeat(4,minmax(0,1fr));
+    gap:clamp(8px,1.1vw,16px);
+  }
+
+  /* ---------- Card ---------- */
+  .card{
+    position:relative;
+    width:100%;
+    height:100%;
+    padding:0;
+    border:0;
+    background:none;
+    cursor:pointer;
+    perspective:1400px;
+    border-radius:var(--radius);
+    transition:transform .18s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .card:hover{ transform:translateY(-4px); }
+  .card:active{ transform:translateY(-1px) scale(.985); }
+  .card:focus-visible{ outline:3px solid #7c6cff; outline-offset:3px; }
+
+  .inner{
+    position:relative;
+    width:100%;
+    height:100%;
+    transform-style:preserve-3d;
+    transition:transform .6s cubic-bezier(.2,.85,.25,1);
+  }
+  .card.flipped .inner{ transform:rotateY(180deg); }
+
+  .face{
+    position:absolute;
+    inset:0;
+    border-radius:var(--radius);
+    display:grid;
+    place-items:center;
+    overflow:hidden;
+    backface-visibility:hidden;
+    -webkit-backface-visibility:hidden;
+    background:linear-gradient(150deg,var(--a),var(--b));
+    box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.35);
+    container-type:size;
+  }
+  .back{ transform:rotateY(180deg); }
+
+  .front::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(120% 90% at 15% 0%, rgba(255,255,255,.38), transparent 55%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.10) 0 12px, transparent 12px 24px);
+  }
+  .back::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(110% 80% at 20% 0%, rgba(255,255,255,.22), transparent 60%),
+      linear-gradient(180deg, rgba(0,0,0,.04), rgba(0,0,0,.17));
+  }
+
+  .num{
+    position:absolute;
+    top:6%; left:8%;
+    z-index:2;
+    font-size:clamp(11px,6cqw,20px);
+    font-weight:800;
+    letter-spacing:.04em;
+    color:rgba(255,255,255,.9);
+    text-shadow:0 1px 4px rgba(0,0,0,.15);
+  }
+  .qm{
+    position:relative;
+    z-index:2;
+    font-size:44cqw;
+    font-weight:900;
+    line-height:1;
+    color:rgba(255,255,255,.32);
+    text-shadow:0 8px 22px rgba(0,0,0,.10);
+    user-select:none;
+  }
+  .word{
+    position:relative;
+    z-index:2;
+    padding:8% 9%;
+    font-size:clamp(15px,3.4vmin,30px);
+    font-size:var(--fs, 13cqw);
+    font-weight:900;
+    line-height:1.02;
+    letter-spacing:-.015em;
+    color:#fff;
+    text-align:center;
+    text-wrap:balance;
+    overflow-wrap:break-word;
+    text-shadow:0 2px 10px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.12);
+  }
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:26px;
+    z-index:50;
+    transform:translate(-50%,18px);
+    padding:12px 22px;
+    border-radius:999px;
+    background:linear-gradient(135deg,#6d5efc,#ec4899);
+    color:#fff;
+    font-weight:800;
+    font-size:15px;
+    box-shadow:0 18px 40px -12px rgba(109,94,252,.75);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+  }
+  .toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px){
+    body{ height:auto; min-height:100dvh; overflow:auto; }
+    .board{
+      flex:0 0 auto;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      grid-template-rows:none;
+      grid-auto-rows:auto;
+    }
+    .card{ aspect-ratio:4 / 5; height:auto; }
+  }
+  @media (max-width: 620px){
+    .board{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .brand p{ display:none; }
+    .stats{ order:3; width:100%; min-width:0; }
+    .actions button span{ display:none; }
+    .actions button{ padding:10px 12px; font-size:15px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .inner{ transition:none; }
+    .card, .toast, .progress i{ transition:none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">🧭</div>
+    <div>
+      <h1>Directions &amp; Places</h1>
+      <p>Kartani bosing — so'z ochiladi · 20 ta karta</p>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <div class="count"><b id="opened">0</b> / 20 ochildi</div>
+  </div>
+
+  <div class="actions">
+    <button type="button" id="shuffle" title="Tartibni aralashtirish (S)">🔀 <span>Aralashtirish</span></button>
+    <button type="button" id="reset" title="Hamma kartani yopish (R)">↺ <span>Yopish</span></button>
+    <button type="button" id="sound" aria-pressed="true" title="Ovoz yoniq">🔊</button>
+    <button type="button" id="full" title="To'liq ekran (F)">⛶ <span>To'liq ekran</span></button>
+  </div>
+</header>
+
+<main class="board" id="board" aria-label="Directions kartalari"></main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var WORDS = [
+    "North",
+    "South",
+    "West",
+    "East",
+    "Left",
+    "Right",
+    "Turn",
+    "Go straight ahead / on",
+    "Go past",
+    "Cross",
+    "Traffic lights",
+    "Roundabout",
+    "Opposite",
+    "Next to",
+    "Cross the bridge",
+    "On the corner",
+    "Zebra crossing",
+    "Between",
+    "In front of",
+    "Side"
+  ];
+
+  /* 20 ta yorqin gradient — har so'zga doimiy rang */
+  var PALETTES = [
+    ["#ff7a8a", "#d81b60"],
+    ["#ff9f68", "#e64a19"],
+    ["#f7b733", "#d35400"],
+    ["#66bb6a", "#1b5e20"],
+    ["#34d399", "#00796b"],
+    ["#38bdf8", "#0369a1"],
+    ["#60a5fa", "#1d4ed8"],
+    ["#818cf8", "#4338ca"],
+    ["#c084fc", "#7e22ce"],
+    ["#f472b6", "#be185d"],
+    ["#fb7185", "#9f1239"],
+    ["#fbbf24", "#b45309"],
+    ["#34d399", "#065f46"],
+    ["#22d3ee", "#0e7490"],
+    ["#93c5fd", "#1e40af"],
+    ["#a78bfa", "#5b21b6"],
+    ["#f0abfc", "#a21caf"],
+    ["#fdba74", "#c2410c"],
+    ["#86efac", "#15803d"],
+    ["#67e8f9", "#155e75"]
+  ];
+
+  var TOTAL = WORDS.length;
+
+  var board = document.getElementById("board");
+  var openedEl = document.getElementById("opened");
+  var barEl = document.getElementById("bar");
+  var toastEl = document.getElementById("toast");
+  var shuffleBtn = document.getElementById("shuffle");
+  var resetBtn = document.getElementById("reset");
+  var soundBtn = document.getElementById("sound");
+  var fullBtn = document.getElementById("full");
+  var fullLabel = fullBtn.querySelector("span");
+
+  var order = WORDS.map(function (_, i) { return i; });
+  var soundOn = true;
+  var toastTimer = null;
+
+  /* ---------- So'z o'lchami (karta kengligiga nisbatan) ---------- */
+  function wordSize(word) {
+    var n = word.length;
+    if (n <= 6) return "17cqw";
+    if (n <= 8) return "14.5cqw";
+    if (n <= 10) return "12.5cqw";
+    if (n <= 13) return "10.8cqw";
+    if (n <= 17) return "9.6cqw";
+    return "8.6cqw";
+  }
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  /* ---------- Render ---------- */
+  function render() {
+    var frag = document.createDocumentFragment();
+
+    order.forEach(function (wordIndex, pos) {
+      var word = WORDS[wordIndex];
+      var pair = PALETTES[wordIndex % PALETTES.length];
+
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "card";
+      card.setAttribute("aria-pressed", "false");
+      card.setAttribute("aria-label", "Karta " + (pos + 1) + ": " + word);
+
+      var styleVars = "--a:" + pair[0] + ";--b:" + pair[1];
+
+      card.innerHTML =
+        '<div class="inner">' +
+          '<div class="face front" style="' + styleVars + '">' +
+            '<span class="num">' + pad2(pos + 1) + "</span>" +
+            '<span class="qm" aria-hidden="true">?</span>' +
+          "</div>" +
+          '<div class="face back" style="' + styleVars + '">' +
+            '<span class="num">' + pad2(pos + 1) + "</span>" +
+            '<span class="word" style="--fs:' + wordSize(word) + '">' + word + "</span>" +
+          "</div>" +
+        "</div>";
+
+      frag.appendChild(card);
+    });
+
+    board.replaceChildren(frag);
+    update();
+  }
+
+  /* ---------- Holat ---------- */
+  function openedCount() {
+    return board.querySelectorAll(".card.flipped").length;
+  }
+
+  function update() {
+    var opened = openedCount();
+    openedEl.textContent = opened;
+    barEl.style.transform = "scaleX(" + (opened / TOTAL) + ")";
+  }
+
+  /* ---------- Ovoz ---------- */
+  var audioCtx = null;
+
+  function audio() {
+    if (!soundOn) return null;
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { audioCtx = new AC(); } catch (e) { return null; }
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function tone(freq, delay, dur, vol, type) {
+    var c = audio();
+    if (!c) return;
+    var t = c.currentTime + delay;
+    var o = c.createOscillator();
+    var g = c.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.05, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(c.destination);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+
+  function playFlip(isOpen) {
+    if (!soundOn) return;
+    if (isOpen) {
+      tone(680, 0, 0.09, 0.05, "triangle");
+      tone(1020, 0.05, 0.12, 0.04, "triangle");
+    } else {
+      tone(480, 0, 0.08, 0.04, "triangle");
+    }
+  }
+
+  function playShuffle() {
+    if (!soundOn) return;
+    [420, 560, 700].forEach(function (f, i) {
+      tone(f, i * 0.045, 0.07, 0.035, "square");
+    });
+  }
+
+  function playWin() {
+    if (!soundOn) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+      tone(f, i * 0.1, 0.32, 0.06, "sine");
+    });
+  }
+
+  /* ---------- Toast ---------- */
+  function toast(message, ms) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove("show");
+    }, ms || 1800);
+  }
+
+  function celebrate() {
+    toast("🎉 Hammasi ochildi! Barakalla!", 3400);
+    playWin();
+  }
+
+  /* ---------- Amallar ---------- */
+  function closeAll() {
+    var cards = board.querySelectorAll(".card.flipped");
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.remove("flipped");
+      cards[i].setAttribute("aria-pressed", "false");
+    }
+    update();
+  }
+
+  function shuffleOrder() {
+    for (var i = order.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = order[i];
+      order[i] = order[j];
+      order[j] = tmp;
+    }
+    render();
+    playShuffle();
+    toast("🔀 Tartib aralashtirildi");
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      var p = document.documentElement.requestFullscreen;
+      if (p) p.call(document.documentElement).catch(function () {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+  }
+
+  /* ---------- Hodisalar ---------- */
+  board.addEventListener("click", function (e) {
+    var card = e.target.closest(".card");
+    if (!card) return;
+
+    var isOpen = card.classList.toggle("flipped");
+    card.setAttribute("aria-pressed", String(isOpen));
+    playFlip(isOpen);
+    update();
+
+    if (isOpen && openedCount() === TOTAL) celebrate();
+  });
+
+  shuffleBtn.addEventListener("click", shuffleOrder);
+
+  resetBtn.addEventListener("click", function () {
+    closeAll();
+    toast("↺ Hammasi yopildi");
+  });
+
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "🔊" : "🔇";
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    soundBtn.title = soundOn ? "Ovoz yoniq" : "Ovoz o'chirilgan";
+    if (soundOn) tone(880, 0, 0.1, 0.05, "sine");
+  });
+
+  fullBtn.addEventListener("click", toggleFullscreen);
+
+  document.addEventListener("fullscreenchange", function () {
+    fullLabel.textContent = document.fullscreenElement ? "Chiqish" : "To'liq ekran";
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key.toLowerCase();
+
+    if (k === "r") {
+      e.preventDefault();
+      closeAll();
+      toast("↺ Hammasi yopildi");
+    } else if (k === "s") {
+      e.preventDefault();
+      shuffleOrder();
+    } else if (k === "f") {
+      e.preventDefault();
+      toggleFullscreen();
+    }
+  });
+
+  /* ---------- Start ---------- */
+  render();
+})();
+</script>
+</body>
+</html>
